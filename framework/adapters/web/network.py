@@ -1,9 +1,9 @@
 """Network control helpers: isolate tests from third parties, simulate failures.
 
-Observed on the shop (2026-11-18): each page sends dozens of telemetry requests.
-Aborting them made the scripts RETRY (74 requests instead of 65); answering with
-an empty 204 ended the retries. Silenced requests are counted, so a report can
-show what the test did not depend on.
+Observed on Swag Labs (2026-11-29): besides its own files, a page sends error telemetry
+to backtrace.io and loads fonts from Google. Telemetry is answered with an empty 204
+(aborting it can make scripts retry); fonts stay, they are part of what the customer
+sees. Silenced requests are counted, so a report can show what the test did not depend on.
 """
 
 from __future__ import annotations
@@ -14,14 +14,11 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import BrowserContext, Page, Route
 
-THIRD_PARTY = re.compile(
-    r"monorail|/api/collect|/v1/metrics|/\.well-known/shopify/fec"
-    r"|facebook\.(net|com)|adroll\.com|shopifysvc\.com|extensions\.shopifycdn\.com|sauceapp\.io"
-)
+THIRD_PARTY = re.compile(r"backtrace\.io")
 
 
 def silence_third_parties(target: BrowserContext | Page) -> Counter[str]:
-    """Answer telemetry and third-party scripts with an empty 204. Returns a live count per host."""
+    """Answer telemetry with an empty 204. Returns a live count per host."""
     silenced: Counter[str] = Counter()
 
     def answer(route: Route) -> None:
@@ -39,6 +36,6 @@ def simulate_failure(target: BrowserContext | Page, url: str, status: int | None
         if status is None:
             route.abort()
         else:
-            route.fulfill(status=status, content_type="application/json", body=f'{{"status": {status}}}')
+            route.fulfill(status=status, body="")
 
     target.route(url, fail)

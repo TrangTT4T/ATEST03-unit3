@@ -2,8 +2,8 @@
 
 Why: a plain ``"{name}"`` placeholder is greedy. In
 ``the cart contains {quantity:d} "{name}"`` it also matches
-``the cart contains 1 "Noir jacket" in variant "L / Red"`` with
-name = ``Noir jacket" in variant "L / Red``. pytest-bdd does not report the
+``the cart contains 1 "Sauce Labs Bolt T-Shirt" in colour "Red"`` with
+name = ``Sauce Labs Bolt T-Shirt" in colour "Red``. pytest-bdd does not report the
 clash; it silently picks one definition, in an order nobody chose.
 
 Every quoted placeholder therefore uses ``{x:Quoted}``, which never crosses a

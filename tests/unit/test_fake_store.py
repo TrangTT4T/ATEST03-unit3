@@ -4,69 +4,113 @@ from decimal import Decimal
 
 import pytest
 
+from framework.accounts import Accounts
 from framework.adapters.fake import FakeStore
-from framework.domain import Money
-from framework.errors import AmbiguousTargetError
+from framework.domain import Money, SortOrder
+from framework.errors import AmbiguousTargetError, DataUnavailableError, NotSupportedOnPlatformError
 from framework.ports import Store
+
+ACCOUNTS = Accounts.stand_ins()
+
+
+def _web() -> FakeStore:
+    return FakeStore.from_snapshot(accounts=ACCOUNTS)
 
 
 def test_fake_implements_the_store_port() -> None:
-    assert isinstance(FakeStore.from_snapshot(), Store)
-
-
-def test_sold_out_products_cannot_be_added() -> None:
-    store = FakeStore.from_snapshot()
-    assert store.try_add("Brown Shades") is False
-    assert store.cart().item_count == 0
-
-
-def test_quantity_zero_removes_the_line_like_shopify() -> None:
-    store = FakeStore.from_snapshot()
-    store.prefill({"Grey jacket": 2})
-    store.set_quantity("Grey jacket", 0)
-    assert store.cart().quantity_of("Grey jacket") == 0
-
-
-def test_cart_total_uses_catalogue_prices() -> None:
-    store = FakeStore.from_snapshot()
-    store.prefill({"Grey jacket": 1, "Bronze sandals": 2})
-    assert store.cart().total == Money(Decimal("134.98"))
-
-
-def test_variants_are_separate_cart_lines() -> None:
-    store = FakeStore.from_snapshot()
-    store.add_variant("Noir jacket", "L / Red")
-    store.add_variant("Noir jacket", "S / Blue", 2)
-    cart = store.cart()
-    assert cart.quantity_of("Noir jacket") == 3
-    assert {(line.variant, line.quantity) for line in cart.lines} == {("L / Red", 1), ("S / Blue", 2)}
-
-
-def test_catalogue_listing_labels_sold_out_products() -> None:
-    listing = FakeStore.from_snapshot().catalogue_listing()
-    assert sorted(card.name for card in listing if card.sold_out) == ["Brown Shades", "White sandals"]
-
-
-def test_checkout_summary_mirrors_the_cart_with_uk_vat() -> None:
-    store = FakeStore.from_snapshot()
-    store.prefill({"Grey jacket": 2})
-    store.go_to_checkout()
-    summary = store.checkout_summary()
-    assert summary.quantities() == {"Grey jacket": 2}
-    assert summary.total == Money(Decimal("110.00"))
-    assert summary.included_tax == Money(Decimal("18.33"))  # observed live for £110
+    assert isinstance(_web(), Store)
+    assert isinstance(FakeStore.for_mobile(), Store)
 
 
 @pytest.mark.parametrize(
-    "variants",
-    [[], ["L / Red", "S / Blue"]],
-    ids=["not-in-cart", "two-variants"],
+    ("role", "error"),
+    [
+        ("locked out", "Epic sadface: Sorry, this user has been locked out."),
+        ("unknown", "Epic sadface: Username and password do not match any user in this service"),
+        ("wrong password", "Epic sadface: Username and password do not match any user in this service"),
+        ("no username", "Epic sadface: Username is required"),
+        ("no password", "Epic sadface: Password is required"),
+    ],
 )
-def test_set_quantity_needs_exactly_one_line(variants: list[str]) -> None:
-    """Like the web cart: one locator must mean one line, never "whichever comes first"."""
-    store = FakeStore.from_snapshot()
-    for variant in variants:
-        store.add_variant("Noir jacket", variant)
-    with pytest.raises(AmbiguousTargetError, match=f"has {len(variants)} lines"):
-        store.set_quantity("Noir jacket", 3)
-    assert store.cart().quantity_of("Noir jacket") == len(variants)  # nothing changed
+def test_refused_logins_say_why_like_swag_labs(role: str, error: str) -> None:
+    store = _web()
+    outcome = store.log_in(ACCOUNTS.customer(role))
+    assert (outcome.logged_in, outcome.error) == (False, error)
+    assert store.is_logged_in() is False
+
+
+def test_login_logout_and_the_login_rule() -> None:
+    store = _web()
+    assert store.log_in(ACCOUNTS.customer("standard")).logged_in
+    store.log_out()
+    assert store.is_logged_in() is False
+    assert "when you are logged in" in store.visit_products_logged_out()
+
+
+def test_a_refused_set_up_login_is_a_data_problem() -> None:
+    with pytest.raises(DataUnavailableError, match="locked out"):
+        _web().start_session(ACCOUNTS.customer("locked out"))
+
+
+def test_web_holds_one_of_each_product_and_has_no_quantity_field() -> None:
+    store = _web()
+    store.add("Sauce Labs Onesie")
+    with pytest.raises(NotSupportedOnPlatformError, match="one of each"):
+        store.add("Sauce Labs Onesie")
+    with pytest.raises(NotSupportedOnPlatformError, match="quantity"):
+        store.set_quantity("Sauce Labs Onesie", 2)
+
+
+def test_cart_total_uses_catalogue_prices() -> None:
+    store = _web()
+    store.prefill({"Sauce Labs Backpack": 1, "Sauce Labs Bike Light": 1})
+    assert store.cart().total == Money(Decimal("39.98"))
+
+
+def test_sorted_listing_follows_the_order() -> None:
+    cards = _web().sort_catalogue(SortOrder.PRICE_HIGH_TO_LOW)
+    assert cards[0].name == "Sauce Labs Fleece Jacket"
+    assert SortOrder.PRICE_HIGH_TO_LOW.keys(cards) == SortOrder.PRICE_HIGH_TO_LOW.expected_keys(cards)
+
+
+def test_checkout_adds_8_percent_tax_and_finishing_empties_the_cart() -> None:
+    store = _web()
+    store.prefill({"Sauce Labs Backpack": 1, "Sauce Labs Onesie": 1})
+    assert store.go_to_checkout() == "Checkout: Your Information"
+    summary = store.checkout_summary()
+    assert summary.quantities() == {"Sauce Labs Backpack": 1, "Sauce Labs Onesie": 1}
+    assert (summary.subtotal, summary.tax, summary.total) == (
+        Money(Decimal("37.98")),
+        Money(Decimal("3.04")),  # observed live for $37.98
+        Money(Decimal("41.02")),
+    )
+    assert store.complete_order() == "Thank you for your order!"
+    assert store.cart().item_count == 0
+
+
+def test_reset_app_state_empties_the_cart() -> None:
+    store = _web()
+    store.prefill({"Sauce Labs Backpack": 1})
+    store.reset_app_state()
+    assert store.cart().item_count == 0
+
+
+def test_side_menu_and_missing_page() -> None:
+    store = _web()
+    assert store.menu_link_target("About") == "https://saucelabs.com/"
+    assert store.open_missing_page() == 404
+
+
+def test_mobile_fake_keeps_quantities_and_quantity_zero_removes() -> None:
+    store = FakeStore.for_mobile()
+    store.prefill({"Sauce Labs Backpack": 2})
+    store.set_quantity("Sauce Labs Backpack", 3)
+    assert store.cart().quantity_of("Sauce Labs Backpack") == 3
+    store.set_quantity("Sauce Labs Backpack", 0)
+    assert store.cart().quantity_of("Sauce Labs Backpack") == 0
+
+
+def test_set_quantity_needs_exactly_one_line() -> None:
+    """Like every adapter: one name must mean one line, never "whichever comes first"."""
+    with pytest.raises(AmbiguousTargetError, match="has 0 lines"):
+        FakeStore.for_mobile().set_quantity("Sauce Labs Backpack", 3)

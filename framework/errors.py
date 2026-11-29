@@ -6,7 +6,7 @@ The type of an exception decides how a failure is reported:
 * ``DataUnavailableError``     -> the test data a scenario needs does not exist.
 * ``CartInconsistencyError``   -> a product defect: two layers of the shop disagree.
 * ``NotSupportedOnPlatformError`` -> a scenario asked a platform for a feature it does not have.
-* ``AmbiguousTargetError``     -> a step named one thing ("the Grey jacket line") but it matches
+* ``AmbiguousTargetError``     -> a step named one thing ("the Sauce Labs Onesie line") but it matches
                                   several or none: the scenario is ambiguous, not the product wrong.
 * ``ApiRequestError``          -> an API client got a status the framework did not expect: our
                                   request or set-up is wrong. API clients never raise AssertionError.

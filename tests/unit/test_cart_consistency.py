@@ -9,19 +9,21 @@ from framework.errors import CartInconsistencyError
 
 
 def _cart(qty: int, total: str) -> Cart:
-    return Cart((CartLine("Grey jacket", "Grey jacket", qty, Money(Decimal(total))),), Money(Decimal(total)))
+    return Cart(
+        (CartLine("Sauce Labs Backpack", "Default", qty, Money(Decimal(total))),), Money(Decimal(total))
+    )
 
 
 def test_matching_layers_pass() -> None:
-    WebStore._check_consistent(_cart(2, "110"), _cart(2, "110"), header_count=2)
+    WebStore._check_consistent(_cart(1, "29.99"), _cart(1, "29.99"), header_count=1)
 
 
 @pytest.mark.parametrize(
     ("ui", "data", "header", "message"),
     [
-        (_cart(1, "55"), _cart(2, "110"), 2, "quantities"),
-        (_cart(2, "100"), _cart(2, "110"), 2, "total"),
-        (_cart(2, "110"), _cart(2, "110"), 1, "header 'My Cart (1)'"),
+        (_cart(1, "29.99"), Cart.empty(), 0, "products"),
+        (_cart(1, "19.99"), _cart(1, "29.99"), 1, "total"),
+        (_cart(1, "29.99"), _cart(1, "29.99"), 2, "cart badge 2"),
     ],
 )
 def test_disagreement_is_a_product_defect(ui: Cart, data: Cart, header: int, message: str) -> None:

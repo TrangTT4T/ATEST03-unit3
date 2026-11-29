@@ -29,7 +29,7 @@ def android_options(settings: Settings) -> UiAutomator2Options:
     options.auto_grant_permissions = True
     options.disable_window_animation = True  # fewer timing differences (Day 9, Part 5)
     options.language = "en"
-    options.locale = "US"  # the app prices in USD; pin the device language as Unit 2 pinned en-GB
+    options.locale = "US"  # the app prices in USD; pin the device language as the web contexts pin en-US
     options.new_command_timeout = 120
     options.no_reset = False
     return options

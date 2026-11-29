@@ -1,19 +1,17 @@
 @web
 Feature: Product catalogue
-  Visitors find products and see their details.
+  Customers see every product with its details, in the order they choose.
+  The expected data is the recorded catalogue (tests/data/catalogue_snapshot.json).
 
-  Rule: Search finds products by keyword
+  Background:
+    Given a logged-in customer with an empty cart
 
-    @REQ-01 @risk-medium @regression
-    Scenario: Searching for a keyword lists matching products
-      When the visitor searches for "jacket"
-      Then at least 2 products are found
-      And every result mentions "jacket"
+  Rule: The catalogue shows every product with its price
 
-    @REQ-01 @risk-medium @regression
-    Scenario: Searching for an unknown word finds nothing
-      When the visitor searches for "zzqqxx"
-      Then no products are found
+    @REQ-02 @risk-medium @regression
+    Scenario: The catalogue lists every product with its catalogue price
+      When the visitor browses the catalogue
+      Then every product in the store is listed with its catalogue price
 
   Rule: Product pages show the catalogue details
 
@@ -22,17 +20,24 @@ Feature: Product catalogue
       Given the visitor is viewing the product "<product>"
       Then the product page shows the name "<product>"
       And the product page price matches the catalogue price
+      And the product page description matches the catalogue description
 
       Examples:
-        | product     |
-        | Grey jacket |
-        | Noir jacket |
-        | Striped top |
+        | product                  |
+        | Sauce Labs Backpack      |
+        | Sauce Labs Fleece Jacket |
+        | Sauce Labs Onesie        |
 
-  Rule: The catalogue shows every product with its price and availability
+  Rule: Customers sort the catalogue
 
-    @REQ-02 @REQ-06 @risk-medium @regression
-    Scenario: The catalogue lists every product and labels the sold-out ones
-      When the visitor browses the catalogue
-      Then every product in the store is listed with its catalogue price
-      And exactly the sold-out products are labelled "Sold Out"
+    @REQ-01 @risk-medium @regression
+    Scenario Outline: The catalogue is sorted in the chosen order
+      When the visitor sorts the catalogue by "<order>"
+      Then the products are listed in that order
+
+      Examples:
+        | order               |
+        | Name (A to Z)       |
+        | Name (Z to A)       |
+        | Price (low to high) |
+        | Price (high to low) |

@@ -1,17 +1,21 @@
-"""Cart page, mini-cart, and checkout summary."""
-
-from decimal import Decimal
+"""Cart page, checkout pages, and Reset App State."""
 
 import pytest
+from playwright.sync_api import expect
 
 from framework.adapters.web.shop import Shop
-from framework.domain import Money, Variant
+from framework.domain import Money
+from framework.testdata import new_customer
 
 pytestmark = pytest.mark.web
 
+TAX_PERCENT = 8
 
-def _variant(shop: Shop, name: str) -> Variant:
-    return shop.catalogue.by_name(name).first_available_variant()
+
+def _prefill(shop: Shop, *names: str) -> None:
+    """Set-up through the shop's data layer, then reload so the page shows it."""
+    shop.storage.fill(names)
+    shop.page.reload()
 
 
 def test_empty_cart_page_and_continue_shopping(shop: Shop) -> None:
@@ -19,60 +23,84 @@ def test_empty_cart_page_and_continue_shopping(shop: Shop) -> None:
     assert cart.is_empty()
     assert cart.read().item_count == 0
     cart.continue_shopping()
-    shop.catalog().wait_until_loaded()
+    shop.inventory().wait_until_loaded()
 
 
 def test_cart_page_reads_lines_and_total(shop: Shop) -> None:
-    shop.page.goto("/cart")
-    shop.api.add_lines([(_variant(shop, "Grey jacket"), 2), (_variant(shop, "Bronze sandals"), 1)])
+    _prefill(shop, "Sauce Labs Backpack", "Sauce Labs Onesie")
     cart = shop.cart().open().read()
-    assert cart.quantities() == {"Grey jacket": 2, "Bronze sandals": 1}
-    assert cart.total == Money(Decimal("149.99"))
+    assert cart.quantities() == {"Sauce Labs Backpack": 1, "Sauce Labs Onesie": 1}
+    assert (
+        cart.total
+        == shop.catalogue.by_name("Sauce Labs Backpack").price
+        + shop.catalogue.by_name("Sauce Labs Onesie").price
+    )
 
 
-def test_mini_cart_shows_the_cart_after_a_page_load(shop: Shop) -> None:
-    product = shop.open_product("Grey jacket")
-    product.add_to_cart()
-    product.header.expect_cart_count(1)
-    shop.page.reload()
-    assert shop.mini_cart().read().quantity_of("Grey jacket") == 1
+def test_cart_page_removes_a_product(shop: Shop) -> None:
+    _prefill(shop, "Sauce Labs Backpack", "Sauce Labs Onesie")
+    page = shop.cart().open()
+    page.remove("Sauce Labs Backpack")
+    page.header.expect_cart_count(1)
+    assert page.read().quantities() == {"Sauce Labs Onesie": 1}
+    assert shop.storage.cart().quantities() == {"Sauce Labs Onesie": 1}
 
 
-def test_mini_cart_opens_and_removes_a_product(shop: Shop) -> None:
-    product = shop.open_product("Grey jacket")
-    product.add_to_cart()
-    product.header.expect_cart_count(1)
-    shop.page.reload()  # the drawer is only rendered on page load (see the xfail test below)
-    mini_cart = shop.mini_cart()
-    assert not mini_cart.is_open()
-    mini_cart.open()
-    assert mini_cart.is_open()
-    mini_cart.remove("Grey jacket")
-    assert shop.cart().open().is_empty()
+def test_checkout_overview_matches_the_cart(shop: Shop) -> None:
+    _prefill(shop, "Sauce Labs Backpack", "Sauce Labs Bike Light")
+    cart_page = shop.cart().open()
+    cart = cart_page.read()
+    cart_page.check_out()
+    information = shop.checkout_information()
+    information.fill(new_customer())
+    information.continue_to_overview()
+    summary = shop.checkout_overview().order_summary()
+    assert summary.quantities() == cart.quantities()
+    assert summary.subtotal == cart.total
+    assert summary.tax == summary.subtotal.percent(TAX_PERCENT)
+    assert summary.total == summary.subtotal + summary.tax
+
+
+def test_checkout_needs_the_customer_details(shop: Shop) -> None:
+    _prefill(shop, "Sauce Labs Onesie")
+    shop.cart().open().check_out()
+    information = shop.checkout_information()
+    information.continue_button.click()
+    expect(information.error).to_have_text("Error: First Name is required")
+
+
+def test_finishing_the_order_empties_the_cart(shop: Shop) -> None:
+    _prefill(shop, "Sauce Labs Onesie")
+    shop.cart().open().check_out()
+    information = shop.checkout_information()
+    information.fill(new_customer())
+    information.continue_to_overview()
+    shop.checkout_overview().finish()
+    complete = shop.checkout_complete()
+    assert complete.confirmation_text() == "Thank you for your order!"
+    complete.header.expect_cart_count(0)
+    assert shop.storage.ids() == []
+    complete.back_home()
+
+
+def test_reset_app_state_empties_the_cart(shop: Shop) -> None:
+    _prefill(shop, "Sauce Labs Backpack")
+    page = shop.inventory().open()
+    page.menu.reset_app_state()
+    page.header.expect_cart_count(0)
+    assert shop.storage.cart().item_count == 0
+    assert shop.cart().open().read().total == Money.zero()
 
 
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,  # only a failed check is the known defect; anything else must surface
-    reason="Known shop defect (2026-11-18): the mini-cart is not refreshed after an AJAX add. "
-    "strict=True: if the shop fixes it, this test fails as XPASS and must be updated.",
+    reason="Known shop defect F1 (2026-11-27): after Reset App State the cart is empty but the "
+    "product's button still says 'Remove'. strict=True: when Swag Labs fixes it, this test XPASSes.",
 )
-def test_mini_cart_updates_without_a_page_load(shop: Shop) -> None:
-    product = shop.open_product("Grey jacket")
-    product.add_to_cart()
-    product.header.expect_cart_count(1)
-    assert shop.mini_cart().read().quantity_of("Grey jacket") == 1
-
-
-def test_checkout_summary_matches_the_cart(shop: Shop) -> None:
-    shop.page.goto("/cart")
-    shop.api.add_lines([(_variant(shop, "Grey jacket"), 2)])
-    shop.cart().open().check_out()
-    summary = shop.checkout().order_summary()
-    assert summary.quantities() == {"Grey jacket": 2}
-    assert summary.subtotal == summary.total == Money(Decimal("110.00"))
-    # Tax display is volatile: one run showed "Including £18.33 in taxes", a later one an
-    # empty "Taxes" row. No requirement covers it, so check it only when it is shown:
-    # then it must be the UK VAT (20 %) included in the total, i.e. total / 6.
-    if summary.included_tax is not None:
-        assert summary.included_tax == Money(summary.total.amount / 6)
+def test_reset_app_state_resets_the_product_buttons(shop: Shop) -> None:
+    page = shop.inventory().open()
+    page.grid.add("Sauce Labs Backpack")
+    page.menu.reset_app_state()
+    page.header.expect_cart_count(0)
+    expect(page.grid.button("Sauce Labs Backpack")).to_have_text("Add to cart", timeout=3000)

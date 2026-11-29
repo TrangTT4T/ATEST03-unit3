@@ -9,6 +9,7 @@ pytest_plugins = [
     "framework.plugins.mobile",
     "framework.plugins.events",
     "framework.plugins.selection",
+    "tests.steps.account_steps",
     "tests.steps.cart_steps",
     "tests.steps.catalogue_steps",
     "tests.steps.navigation_steps",

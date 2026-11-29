@@ -1,4 +1,8 @@
-"""Detects pages that are not the shop: bot checks, rate limits, outages."""
+"""Detects pages that are not the shop: bot checks, rate limits, outages.
+
+Swag Labs has no bot check today; the guard stays so that a block or an outage is
+reported as "environment blocked", never as a product defect.
+"""
 
 import re
 
@@ -15,7 +19,7 @@ def ensure_not_blocked(page: Page, status: int | None = None) -> None:
     text = page.title() + " " + page.locator(_page_body).inner_text()[:500]
     if (status in BLOCKED_STATUSES) or BOT_CHECK.search(text):
         raise EnvironmentBlockedError(
-            f"bot protection at {page.url} (HTTP {status}). "
+            f"bot protection or outage at {page.url} (HTTP {status}). "
             "Not a product defect: reduce load and rerun later."
         )
 

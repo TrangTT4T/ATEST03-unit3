@@ -80,7 +80,7 @@ Unit 2 automated a browser. Unit 3 automates **apps on phones**. Many ideas carr
 |---|---|---|
 | Native | A shopping app built in Kotlin or Swift | Native elements in the `NATIVE_APP` context |
 | Hybrid | A native shell showing an HTML checkout | `NATIVE_APP` plus one or more `WEBVIEW_…` contexts; switch context to use web locators |
-| Mobile web | The Shopify shop in a phone's Chrome | A browser session (Playwright's device emulation covers layout; real mobile browsers need Appium) |
+| Mobile web | The web shop (Swag Labs) in a phone's Chrome | A browser session (Playwright's device emulation covers layout; real mobile browsers need Appium) |
 
 ### 0.3 The sample application
 

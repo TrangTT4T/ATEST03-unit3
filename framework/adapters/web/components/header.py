@@ -1,58 +1,36 @@
-"""Header: search box, account links, and the cart link. Present on every shop page."""
+"""Header: page title and the cart icon with its badge. Present on every page after login."""
 
 from __future__ import annotations
 
-import re
-
 from playwright.sync_api import Page, expect
-
-from framework.adapters.web.guard import ensure_not_blocked
 
 
 class Header:
     def __init__(self, page: Page) -> None:
         self.page = page
-        self.root = page.locator(self._root)
-        self.search_box = self.root.locator(self._search_box)
-        self.log_in_link = self.root.locator(self._log_in_link)
-        self.sign_up_link = self.root.locator(self._sign_up_link)
-        self.cart_link = self.root.locator(self._cart_link)
-        self.check_out_link = self.root.locator(self._check_out_link)
-
-    def search(self, keyword: str) -> None:
-        self.search_box.fill(keyword)
-        self.search_box.press("Enter")
-        self.page.wait_for_url("**/search?**")
-        ensure_not_blocked(self.page)
+        self.title = page.locator(self._title)
+        self.cart_link = page.locator(self._cart_link)
+        self.cart_badge = page.locator(self._cart_badge)
 
     def cart_count(self) -> int:
-        """The number shown right now. After an AJAX change use ``expect_cart_count``."""
-        match = re.search(r"\d+", self.cart_link.inner_text())
-        if match is None:
-            raise AssertionError(f"cart link shows no number: {self.cart_link.inner_text()!r}")
-        return int(match.group())
+        """The number on the cart icon now (0 when the badge is absent). After a change use
+        ``expect_cart_count``."""
+        if self.cart_badge.count() == 0:
+            return 0
+        return int(self.cart_badge.inner_text())
 
     def expect_cart_count(self, count: int) -> None:
-        """Wait until the header shows ``count``.
+        """Wait until the cart icon shows ``count`` (0: no badge)."""
+        if count == 0:
+            expect(self.cart_badge).to_have_count(0)
+        else:
+            expect(self.cart_badge).to_have_text(str(count))
 
-        After Add to Cart the server answers first and the header text is
-        updated a moment later, so a one-off read can still see the old number.
-        """
-        expect(self.cart_link).to_have_text(f"My Cart ({count})")
-
-    def go_to_log_in(self) -> None:
-        self.log_in_link.click()
-        self.page.wait_for_url("**/account/login")
-
-    def go_to_sign_up(self) -> None:
-        self.sign_up_link.click()
-        self.page.wait_for_url("**/account/register")
+    def open_cart(self) -> None:
+        self.cart_link.click()
+        self.page.wait_for_url("**/cart.html")
 
     # --- Locators -------------------------------------------------------------
-    _root = "role=banner"
-    # Inside the banner:
-    _search_box = "role=textbox[name='Search']"
-    _log_in_link = "role=link[name='Log In']"
-    _sign_up_link = "role=link[name='Sign up']"
-    _cart_link = r"role=link[name=/^My Cart \(\d+\)$/]"
-    _check_out_link = "role=link[name='Check Out']"
+    _title = "[data-test='title']"
+    _cart_link = "[data-test='shopping-cart-link']"
+    _cart_badge = "[data-test='shopping-cart-badge']"

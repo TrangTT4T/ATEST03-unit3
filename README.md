@@ -4,14 +4,20 @@ Guides: [Day 9](docs/unit3/Day9.md) · [Day 10](docs/unit3/Day10.md) · [Day 11]
 [Day 12](docs/unit3/Day12.md) — index: [docs/README.md](docs/README.md)
 
 This repository holds the **shop-bdd** project as it stands after Unit 3: the web BDD framework
-for `sauce-demo.myshopify.com` (features, steps, web page objects) extended with the mobile app
+for Swag Labs, `www.saucedemo.com` (features, steps, web page objects) extended with the mobile app
 (Appium, Day 11: `framework/adapters/mobile/`, `tests/mobile/`) and the asynchronous order-events
 system (Day 12: `sandbox/`, `framework/events/`, `tests/events/`). Unit 4's additions (container
 image, performance tests, cloud execution, CI/CD workflows) are in
 [ATEST03-unit4](https://github.com/TrangTT4T/ATEST03-unit4).
 
-Systems used: the Shopify demo store `sauce-demo.myshopify.com` (web), Sauce Labs My Demo App
+Systems used: the demo shop Swag Labs `www.saucedemo.com` (web), Sauce Labs My Demo App
 (Android), and a local order-events sandbox (`sandbox/`).
+
+> **Moved to Swag Labs (2026-11-29).** The web part first tested the Shopify demo store
+> `sauce-demo.myshopify.com`; its bot check ("Verify you are human", "Just a moment…") and rate
+> limit kept stopping the browser tests, and a bot check is never bypassed. Swag Labs is a demo
+> shop made for test automation. The requirement ids stayed (REQ-01…09), their content follows
+> the new shop: sorting instead of search, login instead of sign-up, a full checkout with tax.
 
 ## ATEST03 course repositories
 
@@ -19,7 +25,7 @@ One repository per unit:
 
 | Unit | Days | Topic | Repository |
 | --- | --- | --- | --- |
-| 1 | 1–4 | BDD automation design and framework practices (behave + Selenium) | [ATEST03-unit1](https://github.com/TrangTT4T/ATEST03-unit1) |
+| 1 | 1–4 | BDD automation design and framework practices (behave + Selenium) | [ATEST03-unit1](https://github.com/TrangTT4T/ATEST03-unit1) (Shopify), [unit1-lab](https://github.com/TrangTT4T/unit1-lab) (Swag Labs) |
 | 2 | 5–8 | Playwright end-to-end automation (pytest + Playwright) | [ATEST03-unit2](https://github.com/TrangTT4T/ATEST03-unit2) |
 | 3 | 9–12 | Mobile (Appium) and asynchronous systems | **ATEST03-unit3** (this repository) |
 | 4 | 13–18 | Containers, AWS cloud execution, performance (JMeter), CI/CD | [ATEST03-unit4](https://github.com/TrangTT4T/ATEST03-unit4) |
@@ -27,9 +33,9 @@ One repository per unit:
 
 ---
 
-# shop-bdd — BDD automation for sauce-demo.myshopify.com
+# shop-bdd — BDD automation for Swag Labs (www.saucedemo.com)
 
-Executable specifications (Gherkin + pytest-bdd) for a Shopify demo store, run either
+Executable specifications (Gherkin + pytest-bdd) for the demo shop Swag Labs, run either
 in a real browser (Playwright) or fully offline against a recorded catalogue — plus the
 mobile app (Appium, Unit 3 Day 11) and an asynchronous order-events system (Unit 3 Day 12).
 
@@ -53,6 +59,13 @@ pip install -r requirements-dev.txt
 playwright install chromium
 ```
 
+```bash
+cp .env.example .env             # live web runs: fill in the demo accounts shown on www.saucedemo.com
+```
+
+The accounts live only in `.env` (git ignores it). Without it the live web tests are skipped with
+the variables to set; offline runs (`--store fake`) make up their own accounts and need no `.env`.
+
 | Goal | Command |
 |---|---|
 | Everything local, in parallel: unit tests, offline BDD, events sandbox | `pytest --store fake -n auto` |
@@ -63,7 +76,7 @@ playwright install chromium
 | End-to-end workflows, priority 1 (live) | `pytest tests/e2e -m p1` |
 | All end-to-end workflows (live) | `pytest tests/e2e` |
 | A workflow with a full trace | `pytest tests/e2e -m p1 --tracing on` then `playwright show-trace reports/artifacts/<test>/trace.zip` |
-| Everything automated, live (serial) | `pytest tests/test_*.py -m "not manual"` |
+| Every live web test: BDD, page objects, end-to-end (about 35 s) | `pytest --store web -n 4 tests/test_*.py tests/pages tests/e2e` |
 | One requirement | `pytest -m REQ-05` |
 | Watch the browser | `pytest -m smoke --headed --slowmo 300` |
 | Fail if a requirement has no scenario | `pytest --store fake --fail-on-uncovered` |
@@ -86,17 +99,20 @@ tests/steps/*.py              GLUE: thin, typed steps; call the Store port only
 framework/ports.py            Store protocol  ◀── the only API steps may use
         │
         ├── framework/adapters/fake.py          in-memory, fed by tests/data/catalogue_snapshot.json
-        └── framework/adapters/web/
+        ├── framework/adapters/mobile/          My Demo App (Appium), see below
+        └── framework/adapters/web/             Swag Labs (Playwright)
               store.py        orchestration + cross-layer consistency check
-              api.py          shop JSON endpoints, called inside the page (same cookies)
+              cart_storage.py the shop's data layer: the cart in localStorage (check + fast set-up)
+              session.py      log in once per account, then reuse its session cookie
               guard.py        bot-check / outage detection
               diagnostics.py  console errors + failed shop requests, kept for failures
-              shop.py         Shop facade: one entry point to every page object (+ API)
-              components/     header, main menu, mini-cart, product grid, breadcrumb
+              shop.py         Shop facade: one entry point to every page object
+              components/     header, side menu, product grid, cart rows
               pages/          page objects: the ONLY place with selectors and waits
         │
-framework/domain.py           Money, Catalogue, Product, Cart, OrderSummary, ...: immutable typed values
-framework/testdata.py         builders: unique_email(), new_customer()
+framework/domain.py           Money, Catalogue, Product, Cart, OrderSummary, SortOrder, ...: typed values
+framework/accounts.py         logins by role: demo accounts from .env, wrong logins made up per call
+framework/testdata.py         builders: new_customer(), unknown_login()
 framework/plugins/            pytest plugins: fixtures, tag rules, evidence, traceability
 requirements.toml             requirement registry: ids, titles, risk (single source of truth)
 ```
@@ -108,7 +124,8 @@ requirements.toml             requirement registry: ids, titles, risk (single so
 3. Selectors and waits live only in `framework/adapters/web/pages/`.
 4. Every wait waits for proof (a server response, a URL, a visible element). No `sleep`.
 5. Money is `Money` (Decimal). Never float.
-6. Volatile data (prices, sold-out products) is read at runtime, never hard-coded.
+6. No price in a feature file: expected prices come from the catalogue (the recorded snapshot),
+   so a page that shows a wrong price fails against it.
 7. Logic in plugins lives in pure functions (`framework/requirements.py`,
    `framework/traceability.py`, `framework/review.py`) with unit tests; hooks only adapt.
 8. Step patterns are built with `parsed(...)` and every quoted placeholder is typed
@@ -119,40 +136,42 @@ requirements.toml             requirement registry: ids, titles, risk (single so
 Rules 2, 3, and 4 are enforced by `tests/unit/test_architecture.py`; rule 8 and the Gherkin
 rules by `python -m framework.review --strict`.
 
+## Web shop: Swag Labs
+
+| What | How the framework handles it |
+|---|---|
+| Every page needs a login | `Given a logged-in customer with an empty cart` logs in through the form **once per account and worker**, then puts the saved session cookie into each new browser context (`session.py`; renewed after 9 minutes, the cookie lasts 10). The login scenarios always use the form. |
+| Accounts | `SWAG_USERNAME`, `SWAG_LOCKED_OUT_USERNAME`, `SWAG_PASSWORD` in `.env` (`.env.example` lists them); unknown users, wrong passwords and empty fields are made up per call (`framework/accounts.py`). Passwords never appear in a repr or a log line. |
+| No product API | The expected catalogue is a recorded snapshot (`tests/data/catalogue_snapshot.json`: id, name, price, description). |
+| The cart lives in the browser | `localStorage["cart-contents"]` holds product ids. Set-up writes it (fast, no clicks); every cart read compares the cart page with it and with the header badge (`CartInconsistencyError`). |
+| One of each product | A product is in the cart or not: web quantities are always 1; `set_quantity` and quantities above 1 raise `NotSupportedOnPlatformError` (the mobile app has quantities). |
+| Checkout | Information (a made-up customer) → overview (item total, 8 % tax, total) → Finish. The shop takes no payment, so the order is completed. |
+
 ## Page-object library (for plain Playwright tests)
 
-`Shop` gives every page object; the `shop` fixture provides one per test
-(fresh browser context, live catalogue loaded once per run):
+`Shop` gives every page object; the `shop` fixture provides one per test, logged in as the
+standard customer (fresh browser context, saved session), `visitor_shop` one that is not logged in:
 
 ```python
-def test_catalogue_labels_sold_out_products(shop: Shop) -> None:
-    cards = shop.catalog().open().products()
-    assert {c.name for c in cards if c.sold_out} == {i.name for i in shop.catalogue.sold_out()}
+def test_the_list_matches_the_catalogue(shop: Shop) -> None:
+    cards = shop.inventory().open().products()
+    assert sorted(c.name for c in cards) == shop.catalogue.names()
 ```
 
 | `shop.` | Page object | Main methods |
 |---|---|---|
-| `home()` | `HomePage` | `open()`, `featured_products()` |
-| `catalog()` | `CatalogPage` | `open()`, `products()`, `open_product(name)` |
-| `open_product(name)` / `product()` | `ProductPage` | `read()`, `option_names()`, `select_variant(v)`, `add_to_cart(n)`, `is_sold_out()` |
-| `cart()` | `CartPage` | `open()`, `read()`, `is_empty()`, `set_quantity()`, `remove_all()`, `continue_shopping()`, `check_out()` |
-| `mini_cart()` | `MiniCart` | `open()`, `read()`, `remove(name)` |
-| `search()` | `SearchResultsPage` | `open_for(keyword)`, `results()`, `titles()`, `has_no_results()` |
-| `checkout()` | `CheckoutPage` | `wait_until_loaded()`, `order_summary()` (read-only) |
-| `content()` | `ContentPage` | `open_page(handle)`, `heading_text()` |
-| `blog()` / `article()` | `BlogPage` / `ArticlePage` | `article_list()`, `open_article(title)`, `heading_text()`, `author()` |
-| `login()` | `LoginPage` | `fill_credentials()`, `sign_in()`, `errors()`, `show_password_recovery()` |
-| `register()` | `RegisterPage` | `fill_form(customer)`, `register(customer)` |
-| `not_found()` | `NotFoundPage` | `open_missing(path)`, `is_shown()` |
-| `api` | `StoreApi` | `add_lines(...)`, `cart()` — fast setup and data-layer checks |
+| `login()` | `LoginPage` | `open()`, `log_in(credentials)` → `LoginOutcome`, `error_text()` |
+| `inventory()` | `InventoryPage` | `open()`, `visit()` (False when sent to log in), `products()`, `sort_by(order)`, `open_product(name)`, `grid.add(name)` |
+| `open_product(name)` / `product()` | `ProductPage` | `read()`, `add_to_cart()`, `remove_from_cart()`, `back_to_products()` |
+| `cart()` | `CartPage` | `open()`, `read()`, `is_empty()`, `remove(name)`, `continue_shopping()`, `check_out()` |
+| `checkout_information()` | `CheckoutInformationPage` | `fill(customer)`, `continue_to_overview()` |
+| `checkout_overview()` | `CheckoutOverviewPage` | `order_summary()` → `OrderSummary`, `finish()` |
+| `checkout_complete()` | `CheckoutCompletePage` | `confirmation_text()`, `back_home()` |
+| `storage` | `CartStorage` | `ids()`, `cart()`, `fill(names)` — the cart the shop stores; fast set-up |
+| `start_session(credentials, sessions)` | — | logged in on the products page (saved session, else the form) |
 
-Every page object also has `header` (search, cart count, account links),
-`menu` (main menu), `breadcrumb`, `last_status` (HTTP status of the last
-`open`), and `page_title()`.
-
-**Never exercised against the public demo shop:** `LoginPage.sign_in` with real
-accounts, `request_password_reset`, and `RegisterPage.register` (CAPTCHA, real
-e-mail, real accounts). They are ready for an owned test environment.
+Every page object also has `header` (title, cart badge, cart icon), `menu` (side menu: All Items,
+About, Logout, Reset App State), `last_status` (HTTP status of the last `open`), and `page_title()`.
 
 ## End-to-end workflow tests (Unit 2)
 
@@ -160,11 +179,11 @@ e-mail, real accounts). They are ready for an owned test environment.
 
 | Priority | Workflow | File |
 |---|---|---|
-| P1 | Purchase journey: catalogue → variant → search → cart → quantity change → checkout summary | `test_purchase_journey.py` |
-| P1 | The selected variant is what the server receives (request observed, nothing mocked) | `test_network_control.py` |
-| P2 | Search → product details; sold-out protection; two shoppers' carts are separate | `test_find_and_protect.py` |
-| P2 | Add to Cart fails (HTTP 500/503): cart unchanged; customer can retry (strict xfail: shop defect) | `test_network_control.py` |
-| P2 | The shop works with third-party telemetry silenced | `test_network_control.py` |
+| P1 | Purchase journey: sort by price → product page → add three → cart → remove one → checkout summary → Finish | `test_purchase_journey.py` |
+| P1 | The added product is what the shop stores (localStorage observed, nothing mocked) | `test_network_control.py` |
+| P2 | Sort by name → product details; a visitor cannot skip the login; two shoppers' carts are separate | `test_find_and_protect.py` |
+| P2 | Product images fail (HTTP 500 / broken network): details shown, product can still be added | `test_network_control.py` |
+| P2 | The shop works with third-party telemetry (backtrace.io) silenced | `test_network_control.py` |
 
 Building blocks:
 
@@ -285,20 +304,18 @@ which proves that each defect test fails **only** because of its defect.
 
 ## Browser context defaults
 
-Every browser context defaults to `locale="en-GB"` and `timezone_id="Europe/London"`
+Every browser context defaults to `locale="en-US"` and `timezone_id="America/New_York"`
 (`browser_context_args` in `framework/plugins/fixtures.py`); override per test with
 `@pytest.mark.browser_context_args(...)`. `new_shop()` creates extra isolated shoppers.
 
-## Known shop defects (found by this suite)
+## Known shop defects and testability notes
 
-| Defect | Evidence | Handled by |
+| Finding | Evidence | Handled by |
 |---|---|---|
-| Failed Add to Cart: no message; after HTTP 500 the button turns into a disabled "Sold Out", after a network failure it stays disabled — the customer cannot retry | `tests/e2e/test_network_control.py::test_customer_can_retry_after_a_failed_add_to_cart` (`xfail(strict=True)`) | Cart is unchanged (checked by a passing test); report to the shop |
-| Mini-cart not refreshed after an AJAX add | `tests/pages/test_cart_pages.py::test_mini_cart_updates_without_a_page_load` (`xfail(strict=True)`) | Read the mini-cart after a page load |
-| Hidden mini-cart duplicates cart rows and element ids | Strict-mode violation on `#updates_<id>` | Cart locators scoped to `#cart` |
-| Cart quantity box has no label; remove link named "x" | Accessibility snapshot | Row located by product link, input searched inside it |
-| Registration labels not linked; duplicated ids (`div#first_name` wraps `input#first_name`) | Strict-mode violation | Inputs located by `name` |
-| Password-recovery e-mail field has no label | Accessibility snapshot | Located by id |
+| **F1** — after Reset App State the cart is empty, but the product's button still says "Remove" | `tests/pages/test_cart_pages.py::test_reset_app_state_resets_the_product_buttons` (`xfail(strict=True)`) | The cart itself is checked by passing tests (BDD and page level) |
+| The address changes before the page is drawn: right after a click on a product name the product **list** is still shown under the product page's address | Strict-mode violation (six product names) | `ProductPage.wait_until_loaded` waits for the back button, which only the product page has |
+| Checkout opens with an empty cart | Observed live | Not a registered requirement; the fake mirrors it |
+| An unknown address answers HTTP 404 with an empty page | Observed live | `open_missing_page` checks the status |
 
 A strict `xfail` turns a known defect into a tripwire: when the shop fixes it,
 the test passes unexpectedly, fails the run, and tells you to remove the marker.
@@ -345,10 +362,9 @@ The traceability matrix is printed after every run and written to
 
 ## Working with a live third-party site
 
-- Run live suites **serially**. Parallel browsers look like a bot attack.
-- Setup goes through the JSON API; checks go through the UI.
-- The catalogue is loaded once per run; each scenario gets a new browser context
-  (and so a new, empty cart) with no clean-up requests.
+- Swag Labs is made for test automation: `-n 4` is fine. Keep the load reasonable all the same.
+- Set-up goes through the shop's data layer (session cookie, localStorage); checks go through the UI.
+- Each scenario gets a new browser context (and so a new, empty cart) with no clean-up requests.
 - Never try to bypass bot protection. A BLOCKED run is information, not a failure to hide.
 
 ## CI
@@ -360,6 +376,7 @@ Continuous integration, the container image and cloud runs are Unit 4 topics: se
 
 ## Refreshing the offline catalogue
 
-`tests/data/catalogue_snapshot.json` is a trimmed copy of the live `/products.json`.
-If the live store changes, re-record it and run `pytest tests/unit` — the snapshot tests
-state the store facts the scenarios rely on.
+`tests/data/catalogue_snapshot.json` records the six Swag Labs products (id from
+`inventory-item.html?id=…`, name, price, description) as the standard demo account sees them.
+If the shop changes, re-record it and run `pytest tests/unit` — the snapshot tests
+state the shop facts the scenarios rely on.

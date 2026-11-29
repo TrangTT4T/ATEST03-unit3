@@ -6,7 +6,7 @@ minversion = "8.3"
 testpaths = ["tests"]
 pythonpath = ["."]
 bdd_features_base_dir = "features"
-base_url = "https://sauce-demo.myshopify.com"
+base_url = "https://www.saucedemo.com"
 requirements_registry = "requirements.toml"
 addopts = [
     "--strict-markers",

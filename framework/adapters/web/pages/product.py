@@ -1,93 +1,60 @@
-"""Product page: /products/<handle>."""
+"""Product page: /inventory-item.html?id=<product id>."""
 
 from __future__ import annotations
 
-from playwright.sync_api import Page, Response, expect
+from playwright.sync_api import Page, expect
 
 from framework.adapters.web.pages.base import BasePage
-from framework.domain import CatalogueItem, Money, Product, Variant
+from framework.domain import CatalogueItem, Money, Product
 
 
 class ProductPage(BasePage):
     def __init__(self, page: Page) -> None:
         super().__init__(page)
-        self.title = self.find(self._title)
+        self.name = self.find(self._name)
+        self.description = self.find(self._description)
         self.price = self.find(self._price)
-        self.add_button = self.find(self._add_to_cart_button)
-        self.sold_out_button = self.find(self._sold_out_button)
-        self.option_selects = self.find(self._option_selects)
-        self.selected_variant_id = self.find(self._selected_variant_id)
+        self.add_button = self.find(self._add_button)
+        self.remove_button = self.find(self._remove_button)
+        self.back_button = self.find(self._back_button)
 
     def open_for(self, item: CatalogueItem) -> ProductPage:
-        # URLs come from catalogue data, never from names:
-        # "Black heels" lives at /products/flower-print-jeans.
-        self.open_path(f"/products/{item.handle}")
-        expect(self.title).to_have_text(item.name)
+        """Open the page by the product's id from the catalogue (the address has no name in it)."""
+        self.open_path(f"/inventory-item.html?id={item.first_available_variant().id}")
+        expect(self.name).to_have_text(item.name)
         return self
 
     def wait_until_loaded(self) -> None:
-        expect(self.title).to_be_visible()
+        # The address changes before the page is drawn: until then the product LIST is still shown
+        # (with six names). The back button exists only on a product page.
+        expect(self.back_button).to_be_visible()
+        expect(self.name).to_be_visible()
 
     def read(self) -> Product:
         return Product(
-            name=self.title.inner_text().strip(),
+            name=self.name.inner_text().strip(),
             price=Money.parse(self.price.inner_text()),
-            available=self.add_button.is_visible(),
+            available=self.add_button.is_visible() or self.remove_button.is_visible(),
+            description=self.description.inner_text().strip(),
         )
 
-    def option_names(self) -> list[str]:
-        """Labels of the option boxes, e.g. ['Size', 'Color']. Empty for one-variant products."""
-        return [
-            (
-                select.get_attribute("aria-label") or select.evaluate("e => e.labels[0]?.innerText || ''")
-            ).strip()
-            for select in self.option_selects.all()
-        ]
+    def add_to_cart(self) -> None:
+        """Add the product; its button turns into Remove."""
+        self.add_button.click()
+        expect(self.remove_button).to_be_visible()
 
-    def select_variant(self, variant: Variant) -> None:
-        """Choose a variant through the option boxes, then prove the page picked the right id.
+    def remove_from_cart(self) -> None:
+        self.remove_button.click()
+        expect(self.add_button).to_be_visible()
 
-        Variant titles list option values in option order: "L / Red" = Size L, Color Red.
-        """
-        values = variant.title.split(" / ")
-        selects = self.option_selects.all()
-        if len(selects) != len(values):
-            raise AssertionError(f"{len(selects)} option boxes for variant {variant.title!r}")
-        for select, value in zip(selects, values, strict=True):
-            select.select_option(value)
-        expect(self.selected_variant_id).to_have_value(str(variant.id))
-
-    def add_to_cart(self, times: int = 1) -> None:
-        """Click Add to Cart and wait for the server to confirm every click.
-
-        Add to Cart is AJAX. A load-state wait (e.g. "networkidle") returns
-        at once on an already-loaded page, so it cannot prove the add finished.
-        """
-        for _ in range(times):
-            response = self.click_add_to_cart()
-            if not response.ok:
-                raise AssertionError(f"add to cart failed: HTTP {response.status}")
-
-    def click_add_to_cart(self) -> Response:
-        """Click once and return the server's answer, whatever it is (for error-handling tests)."""
-        with self.page.expect_response(lambda r: "/cart/add" in r.url) as response:
-            self.add_button.click()
-        return response.value
-
-    def is_sold_out(self) -> bool:
-        if not self.sold_out_button.is_visible():
-            return False
-        expect(self.sold_out_button).to_be_disabled()
-        return True
+    def back_to_products(self) -> None:
+        self.back_button.click()
+        self.page.wait_for_url("**/inventory.html")
 
     # --- Locators -------------------------------------------------------------
-    # itemprop="name" is schema.org markup: themes keep it for search engines,
-    # and it avoids the shop's other <h1> (the logo).
-    _title = "[itemprop='name']"
-    _price = "#product-price"
-    _add_to_cart_button = "role=button[name='Add to Cart']"
-    _sold_out_button = "role=button[name='Sold Out']"
-    # One visible <select> per option (Size, Color, ...). The theme copies the
-    # choice into a hidden <select name="id"> holding the variant id that is sent.
-    _option_selects = "#product-variants select.single-option-selector"
-    _selected_variant_id = "#product-select"
+    _name = "[data-test='inventory-item-name']"
+    _description = "[data-test='inventory-item-desc']"
+    _price = "[data-test='inventory-item-price']"
+    _add_button = "[data-test='add-to-cart']"
+    _remove_button = "[data-test='remove']"
+    _back_button = "[data-test='back-to-products']"

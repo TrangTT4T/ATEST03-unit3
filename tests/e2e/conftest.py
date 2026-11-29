@@ -1,8 +1,8 @@
-"""End-to-end workflow tests (Unit 2, Day 7): plain Playwright tests on the live shop.
+"""End-to-end workflow tests (Unit 2, Day 7): plain Playwright tests on the live shop (Swag Labs).
 
 Every test here:
 * is skipped offline (``--store fake``): they need the real shop;
-* runs with third-party telemetry answered by an empty 204 (see network.py), so it
+* runs with third-party telemetry (backtrace.io) answered by an empty 204 (see network.py), so it
   depends only on the shop itself;
 * uses page objects through ``shop``; no raw selectors (checked by architecture tests).
 """

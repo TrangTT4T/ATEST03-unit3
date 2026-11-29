@@ -118,7 +118,7 @@ def test_the_apps_price_format_is_read() -> None:
 
 
 def test_fake_store_uses_the_catalogue_currency() -> None:
-    store = FakeStore.from_snapshot(MOBILE_SNAPSHOT)
+    store = FakeStore.for_mobile(MOBILE_SNAPSHOT)
     store.prefill({"Sauce Labs Backpack": 2})
     assert store.cart().total == Money(Decimal("59.98"), "USD")
 

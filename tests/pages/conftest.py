@@ -1,4 +1,4 @@
-"""Page-object tests: plain pytest-playwright tests against the live shop.
+"""Page-object tests: plain pytest-playwright tests against the live shop (Swag Labs).
 
 They prove every page object works and are the starting point for Unit 2.
 They need a browser, so they are skipped in offline runs (``--store fake``).

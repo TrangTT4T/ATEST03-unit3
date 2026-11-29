@@ -1,27 +1,27 @@
 @web
-Feature: Site navigation
-  Information pages are reachable from the main menu.
+Feature: Side menu and unknown addresses
+  The side menu resets the shop and links to Sauce Labs; unknown addresses are answered as missing.
 
-  Rule: Main menu links open their pages
-
-    @REQ-09 @risk-low @regression
-    Scenario Outline: Main menu opens an information page
-      When the visitor opens "<link>" from the main menu
-      Then a page titled "<title>" is shown
-
-      Examples:
-        | link     | title    |
-        | About Us | About Us |
-        | Blog     | News     |
-
-  Rule: Content and unknown addresses are handled
+  Rule: The side menu works on every page
 
     @REQ-09 @risk-low @regression
-    Scenario: The latest blog article opens from the blog
-      When the visitor opens the latest blog article
-      Then the article page shows the title it had in the blog list
+    Scenario: Reset App State empties the cart
+      Given a logged-in customer with an empty cart
+      And the cart contains these products:
+        | product             | quantity |
+        | Sauce Labs Backpack | 1        |
+      When they reset the app state
+      Then the cart has 0 items in total
 
     @REQ-09 @risk-low @regression
-    Scenario: An unknown address shows the not-found page
+    Scenario: The About link leads to the Sauce Labs website
+      Given a logged-in customer with an empty cart
+      When the visitor looks at "About" in the side menu
+      Then the link leads to the Sauce Labs website
+
+  Rule: Unknown addresses are handled
+
+    @REQ-09 @risk-low @regression
+    Scenario: An unknown address is answered as not found
       When the visitor opens an address that does not exist
       Then the visitor sees the not-found page

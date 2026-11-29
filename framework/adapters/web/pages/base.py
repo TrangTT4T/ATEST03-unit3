@@ -6,7 +6,7 @@ from typing import Self
 
 from playwright.sync_api import Locator, Page
 
-from framework.adapters.web.components import Breadcrumb, Header, MainMenu
+from framework.adapters.web.components import Header, SideMenu
 from framework.adapters.web.guard import ensure_not_blocked
 
 
@@ -23,8 +23,7 @@ class BasePage:
     def __init__(self, page: Page) -> None:
         self.page = page
         self.header = Header(page)
-        self.menu = MainMenu(page)
-        self.breadcrumb = Breadcrumb(page)
+        self.menu = SideMenu(page)
         self.last_status: int | None = None
 
     def find(self, selector: str) -> Locator:
@@ -42,5 +41,5 @@ class BasePage:
         """Override: wait for the element that proves this page is ready."""
 
     def page_title(self) -> str:
-        """The browser tab title (``title`` is left free for page objects' own locators)."""
-        return self.page.title()
+        """The title under the header, e.g. "Products" (the browser tab always says "Swag Labs")."""
+        return self.header.title.inner_text().strip()

@@ -1,7 +1,7 @@
 """``Shop``: one entry point to every page object, for BDD adapters and plain Playwright tests.
 
-    def test_catalogue_lists_seven_products(shop: Shop) -> None:
-        assert len(shop.catalog().open().products()) == 7
+    def test_the_list_shows_six_products(shop: Shop) -> None:
+        assert len(shop.inventory().open().products()) == 6
 
 Each method returns a fresh page object bound to the same browser page;
 nothing is opened until you call its ``open...`` method.
@@ -11,36 +11,43 @@ from __future__ import annotations
 
 from playwright.sync_api import Page
 
-from framework.adapters.web.api import StoreApi
-from framework.adapters.web.components import MiniCart
+from framework.adapters.web.cart_storage import CartStorage
 from framework.adapters.web.pages import (
-    ArticlePage,
-    BlogPage,
     CartPage,
-    CatalogPage,
-    CheckoutPage,
-    ContentPage,
-    HomePage,
+    CheckoutCompletePage,
+    CheckoutInformationPage,
+    CheckoutOverviewPage,
+    InventoryPage,
     LoginPage,
-    NotFoundPage,
     ProductPage,
-    RegisterPage,
-    SearchResultsPage,
 )
-from framework.domain import Catalogue
+from framework.adapters.web.session import SessionCache
+from framework.domain import Catalogue, Credentials
+from framework.errors import DataUnavailableError
 
 
 class Shop:
     def __init__(self, page: Page, catalogue: Catalogue) -> None:
         self.page = page
         self.catalogue = catalogue
-        self.api = StoreApi(page, catalogue)  # fast setup: shop.api.add_lines(...)
+        self.storage = CartStorage(page, catalogue)  # the cart as the shop stores it; fast set-up
 
-    def home(self) -> HomePage:
-        return HomePage(self.page)
+    def start_session(self, credentials: Credentials, sessions: SessionCache) -> None:
+        """Be logged in on the products page: the saved session when it is fresh, else the form."""
+        if sessions.restore(credentials.username, self.page.context):
+            if self.inventory().visit():
+                return
+            sessions.forget(credentials.username)  # not accepted any more: log in again
+        outcome = self.login().open().log_in(credentials)
+        if not outcome.logged_in:
+            raise DataUnavailableError(f"set-up login as {credentials.username!r} refused: {outcome.error}")
+        sessions.remember(credentials.username, self.page.context)
 
-    def catalog(self) -> CatalogPage:
-        return CatalogPage(self.page)
+    def login(self) -> LoginPage:
+        return LoginPage(self.page)
+
+    def inventory(self) -> InventoryPage:
+        return InventoryPage(self.page)
 
     def product(self) -> ProductPage:
         return ProductPage(self.page)
@@ -51,29 +58,11 @@ class Shop:
     def cart(self) -> CartPage:
         return CartPage(self.page, self.catalogue)
 
-    def mini_cart(self) -> MiniCart:
-        return MiniCart(self.page, self.catalogue)
+    def checkout_information(self) -> CheckoutInformationPage:
+        return CheckoutInformationPage(self.page)
 
-    def search(self) -> SearchResultsPage:
-        return SearchResultsPage(self.page)
+    def checkout_overview(self) -> CheckoutOverviewPage:
+        return CheckoutOverviewPage(self.page, self.catalogue)
 
-    def checkout(self) -> CheckoutPage:
-        return CheckoutPage(self.page)
-
-    def content(self) -> ContentPage:
-        return ContentPage(self.page)
-
-    def blog(self) -> BlogPage:
-        return BlogPage(self.page)
-
-    def article(self) -> ArticlePage:
-        return ArticlePage(self.page)
-
-    def login(self) -> LoginPage:
-        return LoginPage(self.page)
-
-    def register(self) -> RegisterPage:
-        return RegisterPage(self.page)
-
-    def not_found(self) -> NotFoundPage:
-        return NotFoundPage(self.page)
+    def checkout_complete(self) -> CheckoutCompletePage:
+        return CheckoutCompletePage(self.page)

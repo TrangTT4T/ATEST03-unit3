@@ -1,9 +1,9 @@
 """Store adapter for My Demo App (Android), driven by Appium.
 
 Implements the same port as FakeStore and WebStore, so the Unit 1 cart scenarios
-run unchanged (features/mobile_cart.feature). The app is a different product:
-no search, no sold-out items, no information pages; those port methods raise
-``NotSupportedOnPlatformError`` and no mobile scenario uses them.
+run unchanged (features/mobile_cart.feature). The app is a different product from the
+web shop (Swag Labs): no login before shopping, no sorting check, no web checkout or side menu;
+those port methods raise ``NotSupportedOnPlatformError`` and no mobile scenario uses them.
 """
 
 from __future__ import annotations
@@ -15,7 +15,17 @@ from appium.webdriver.webdriver import WebDriver
 
 from framework.adapters.mobile.screens import CartScreen, CatalogScreen, ProductScreen
 from framework.adapters.mobile.screens.base import Screen
-from framework.domain import Cart, Catalogue, Money, OrderSummary, Product, ProductCard
+from framework.domain import (
+    Cart,
+    Catalogue,
+    Credentials,
+    LoginOutcome,
+    Money,
+    OrderSummary,
+    Product,
+    ProductCard,
+    SortOrder,
+)
 from framework.errors import CartInconsistencyError, NotSupportedOnPlatformError
 
 log = logging.getLogger("shop.mobile")
@@ -68,20 +78,10 @@ class MobileStore:
     def catalogue_data(self) -> Catalogue:
         return self.catalogue
 
-    def find_sold_out_product(self) -> str | None:
-        sold_out = self.catalogue.sold_out()
-        return sold_out[0].name if sold_out else None
-
     # --- cart ------------------------------------------------------------------------
     def add(self, name: str, quantity: int = 1) -> None:
         log.info("add %d x %r", quantity, name)
         self._on_product(name).add_to_cart(quantity)
-
-    def try_add(self, name: str) -> bool:
-        if not self.catalogue.by_name(name).available:
-            return False
-        self.add(name)
-        return True
 
     def prefill(self, items: Mapping[str, int]) -> None:
         """No API in a native app: set up through the UI (slower; Day 9, 4.4)."""
@@ -123,14 +123,8 @@ class MobileStore:
     def catalogue_listing(self) -> list[ProductCard]:
         raise self._unsupported("catalogue-listing check implemented yet")
 
-    def search(self, keyword: str) -> list[str]:
-        raise self._unsupported(f"search (asked for {keyword!r})")
-
-    def add_variant(self, name: str, variant: str, quantity: int = 1) -> None:
-        raise self._unsupported(
-            f"size/colour variants on one product (asked for {quantity} x {name!r} {variant!r}; "
-            "colours are separate products)"
-        )
+    def sort_catalogue(self, order: SortOrder) -> list[ProductCard]:
+        raise self._unsupported(f"sorting check implemented yet (asked for {order.value!r})")
 
     def go_to_checkout(self) -> str:
         raise self._unsupported("web checkout page (see tests/mobile for the app's checkout)")
@@ -138,11 +132,31 @@ class MobileStore:
     def checkout_summary(self) -> OrderSummary:
         raise self._unsupported("web order summary")
 
-    def open_menu_page(self, link: str) -> str:
-        raise self._unsupported(f"information pages (asked for {link!r})")
+    def complete_order(self) -> str:
+        raise self._unsupported("web checkout (see tests/mobile for the app's checkout)")
 
-    def open_latest_article(self) -> tuple[str, str]:
-        raise self._unsupported("blog")
+    def log_in(self, credentials: Credentials) -> LoginOutcome:
+        raise self._unsupported(
+            f"login before shopping (asked for {credentials!r}; see tests/mobile/test_login.py)"
+        )
 
-    def open_missing_page(self) -> tuple[int | None, str]:
+    def start_session(self, credentials: Credentials) -> None:
+        raise self._unsupported(f"login before shopping (asked for {credentials!r})")
+
+    def log_out(self) -> None:
+        raise self._unsupported("web logout")
+
+    def is_logged_in(self) -> bool:
+        raise self._unsupported("web session")
+
+    def visit_products_logged_out(self) -> str:
+        raise self._unsupported("pages that need a login")
+
+    def reset_app_state(self) -> None:
+        raise self._unsupported("Reset App State menu entry")
+
+    def menu_link_target(self, link: str) -> str:
+        raise self._unsupported(f"web side menu (asked for {link!r})")
+
+    def open_missing_page(self) -> int | None:
         raise self._unsupported("web addresses")

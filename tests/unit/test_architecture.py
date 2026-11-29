@@ -172,7 +172,7 @@ def test_ui_checks_use_web_first_assertions(path: Path) -> None:
     assert not lines, f"{_rel(path)}: assert on a one-off page read on lines {lines}; use expect(...)"
 
 
-API_CLIENT_FILES = [ROOT / "framework/events/client.py", ROOT / "framework/adapters/web/api.py"]
+API_CLIENT_FILES = [ROOT / "framework/events/client.py", ROOT / "framework/adapters/web/cart_storage.py"]
 
 
 @pytest.mark.parametrize("path", API_CLIENT_FILES, ids=_rel)
@@ -365,7 +365,7 @@ def test_the_skip_rule_catches_unexplained_skips() -> None:
         "@pytest.mark.skipif(True, reason='')\n"  # 4: empty reason
         "def b(): pytest.xfail('bug')\n"  # 5: imperative xfail
         "@pytest.mark.xfail(reason='bug #1')\n"  # 6: not strict, no raises
-        "def c(): pytest.skip('no sold-out product right now')\n"  # fine
+        "def c(): pytest.skip('no Swag Labs accounts in .env')\n"  # fine
         "@pytest.mark.xfail(strict=True, raises=AssertionError, reason='bug #2')\n"  # fine
         "def d(): pass\n"
     )

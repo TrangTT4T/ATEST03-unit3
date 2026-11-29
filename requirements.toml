@@ -7,15 +7,15 @@
 #   * the traceability report lists every requirement here, covered or not.
 
 [REQ-01]
-title = "Search products by keyword"
+title = "Sort products by name or price"
 risk = "medium"
 
 [REQ-02]
-title = "Product page shows name, price, availability"
+title = "Product page and list show name, description, price"
 risk = "medium"
 
 [REQ-03]
-title = "Add an available product to the cart"
+title = "Add a product to the cart"
 risk = "high"
 
 [REQ-04]
@@ -27,19 +27,19 @@ title = "Change quantity or remove an item"
 risk = "high"
 
 [REQ-06]
-title = "Sold-out product cannot be added"
+title = "Shop pages need a logged-in customer"
 risk = "medium"
 
 [REQ-07]
-title = "Proceed from cart to checkout"
+title = "Checkout: summary, tax, total, order completed"
 risk = "medium"
 
 [REQ-08]
-title = "Sign up and log in"
+title = "Log in and log out; wrong or locked-out logins refused"
 risk = "medium"
 
 [REQ-09]
-title = "Information pages reachable from navigation"
+title = "Side menu and unknown addresses"
 risk = "low"
 
 # Unit 3, Day 12: the asynchronous order-events system (sandbox/). Risk from its failure

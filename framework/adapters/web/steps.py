@@ -1,7 +1,7 @@
 """``business_step``: name a part of a test, in the log and in the Playwright trace.
 
-    with business_step(page, "Choose the variant M / Red"):
-        product.select_variant(...)
+    with business_step(page, "Sort the list by price"):
+        inventory.sort_by(SortOrder.PRICE_LOW_TO_HIGH)
 
 In the Trace Viewer the actions appear grouped under that title, so a trace of an
 end-to-end test reads like the workflow it checks. When tracing is off, grouping
