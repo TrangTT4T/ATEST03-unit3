@@ -22,14 +22,14 @@ class CartStorage:
         self._page = page
         self._catalogue = catalogue
 
-    def ids(self) -> list[int]:
+    def product_ids(self) -> list[int]:
         raw = self._page.evaluate("key => window.localStorage.getItem(key)", CART_KEY)
         return [int(product_id) for product_id in json.loads(raw)] if raw else []
 
     def cart(self) -> Cart:
         """The cart as the shop stores it, priced from the catalogue."""
         lines = []
-        for product_id in self.ids():
+        for product_id in self.product_ids():
             item = self._catalogue.by_variant_id(product_id)
             variant = next(v for v in item.variants if v.id == product_id)
             lines.append(CartLine(item.name, variant.title, 1, variant.price))

@@ -37,8 +37,8 @@ class CartScreen(Screen):
         lines = []
         for title in self._rows():
             row = self._row_of(title)
-            quantity = number(self.one(self._line_quantity, within=row).text)
-            price = Money.parse(self.one(self._line_price, within=row).text, "USD")
+            quantity = number(self.find_one(self._line_quantity, within=row).text)
+            price = Money.parse(self.find_one(self._line_price, within=row).text, "USD")
             lines.append(CartLine(title.text.strip(), "", quantity, price * quantity))
         total = Money.parse(self.visible(self._total).text, "USD")
         return Cart(tuple(lines), total)
@@ -60,18 +60,18 @@ class CartScreen(Screen):
     def remove(self, name: str) -> None:
         before = self.cart_count()
         row = self._row_for(name)
-        quantity = number(self.one(self._line_quantity, within=row).text)
-        self.one(self._line_remove, within=row).click()
+        quantity = number(self.find_one(self._line_quantity, within=row).text)
+        self.find_one(self._line_remove, within=row).click()
         self.wait_for_cart_count(before - quantity)
 
     def set_quantity(self, name: str, quantity: int) -> None:
         for _ in range(20):
             row = self._row_for(name)
-            current = number(self.one(self._line_quantity, within=row).text)
+            current = number(self.find_one(self._line_quantity, within=row).text)
             if current == quantity:
                 return
             before = self.cart_count()
-            self.one(self._line_plus if current < quantity else self._line_minus, within=row).click()
+            self.find_one(self._line_plus if current < quantity else self._line_minus, within=row).click()
             self.wait_for_cart_count(before + (1 if current < quantity else -1))
         raise AssertionError(f"could not set {name!r} to {quantity}")
 

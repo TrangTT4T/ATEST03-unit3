@@ -67,7 +67,7 @@
 
 1. Python client → (W3C WebDriver over HTTP) → Appium server → UiAutomator2 driver → the on-device UiAutomator2 server → the app.
 2. `language`/`locale` (texts and the `$` format) and `disableWindowAnimation` (timing). Also accepted: `autoGrantPermissions`, so no pop-ups appear mid-test.
-3. `Screen.one()` counts the matches and raises unless there is exactly one: Appium has no strict mode, and "the first match" silently taps the wrong element.
+3. `Screen.find_one()` counts the matches and raises unless there is exactly one: Appium has no strict mode, and "the first match" silently taps the wrong element.
 4. Implicit waits apply to every lookup and combine unpredictably with explicit waits. A strict "zero matches" check would also wait the full implicit time.
 5. The header badge showing the new count: that is the business evidence that the add finished. A clickable button only proves that the UI is ready again.
 6. The list is at its end: it returns whether the item is visible now, and the caller raises "not found in the catalogue".

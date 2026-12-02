@@ -56,12 +56,12 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: p
     columns = ("Req", "Risk", "Title", "Decl", "Pass", "Fail", "Dfct", "Blck", "Man", "Status")
     terminalreporter.write_line(fmt.format(*columns))
     for row in rows:
-        terminalreporter.write_line(fmt.format(*(str(c)[:46] for c in row.cells())))
+        terminalreporter.write_line(fmt.format(*(str(c)[:46] for c in row.as_cells())))
 
     out = Path(config.rootpath, "reports")
     out.mkdir(exist_ok=True)
     with (out / "traceability.csv").open("w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows([HEADER, *(row.cells() for row in rows)])
+        csv.writer(f).writerows([HEADER, *(row.as_cells() for row in rows)])
     (out / "traceability.md").write_text(to_markdown(rows), encoding="utf-8")
 
 

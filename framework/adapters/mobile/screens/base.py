@@ -25,7 +25,7 @@ class Screen:
         """Override: wait for the element that is unique to this screen."""
 
     # --- lookups -----------------------------------------------------------------
-    def one(self, locator: Locator, within: WebElement | None = None) -> WebElement:
+    def find_one(self, locator: Locator, within: WebElement | None = None) -> WebElement:
         """Exactly one match, or an error. Appium has no strict mode (Day 9, 3.4)."""
         root = within if within is not None else self.driver
         matches = root.find_elements(*locator.as_tuple())

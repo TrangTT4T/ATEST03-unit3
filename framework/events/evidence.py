@@ -67,7 +67,7 @@ def _lines_with(path: Path, text: str) -> str:
 def row(test: str, oracle: str, flows: Iterable[OrderFlow], result: str) -> dict[str, str]:
     flows = list(flows)
     deliveries = [d for flow in flows for d in _safe_deliveries(flow)]
-    charges = sum(len(_safe(flow.charges)) for flow in flows)
+    charges = sum(len(_read_or_empty(flow.charges)) for flow in flows)
     converged = [flow.converged_in for flow in flows if flow.converged_in is not None]
     return {
         "Test": test,
@@ -82,7 +82,7 @@ def row(test: str, oracle: str, flows: Iterable[OrderFlow], result: str) -> dict
     }
 
 
-def _safe(read: Any) -> list[Any]:
+def _read_or_empty(read: Any) -> list[Any]:
     try:
         return list(read())
     except Exception:  # noqa: BLE001 - the system may be gone after a crash: the row still gets written
@@ -90,7 +90,7 @@ def _safe(read: Any) -> list[Any]:
 
 
 def _safe_deliveries(flow: OrderFlow) -> list[Any]:
-    return _safe(flow.deliveries)
+    return _read_or_empty(flow.deliveries)
 
 
 def to_markdown(rows: Iterable[Mapping[str, str]], header: Mapping[str, str]) -> str:

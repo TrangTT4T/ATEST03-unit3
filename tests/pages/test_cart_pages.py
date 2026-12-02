@@ -79,7 +79,7 @@ def test_finishing_the_order_empties_the_cart(shop: Shop) -> None:
     complete = shop.checkout_complete()
     assert complete.confirmation_text() == "Thank you for your order!"
     complete.header.expect_cart_count(0)
-    assert shop.storage.ids() == []
+    assert shop.storage.product_ids() == []
     complete.back_home()
 
 

@@ -26,7 +26,7 @@ def test_the_added_product_is_what_the_shop_stores(shop: Shop) -> None:
     product = shop.open_product(item.name)
     product.add_to_cart()
     product.header.expect_cart_count(1)
-    assert shop.storage.ids() == [item.first_available_variant().id]
+    assert shop.storage.product_ids() == [item.first_available_variant().id]
 
 
 @pytest.mark.p2

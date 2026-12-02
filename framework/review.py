@@ -174,7 +174,7 @@ def _scenario_children(children: Iterable[Any]) -> Iterable[tuple[str, Any]]:
             yield from _scenario_children(child["rule"]["children"])
 
 
-def _uses(steps: Iterable[Any], filename: str, row: dict[str, str]) -> list[StepUse]:
+def _step_uses(steps: Iterable[Any], filename: str, row: dict[str, str]) -> list[StepUse]:
     uses: list[StepUse] = []
     keyword = "given"
     for step in steps:
@@ -204,7 +204,7 @@ def scenarios_in(source: str, filename: str) -> list[ScenarioInfo]:
             rows = sum(len(e["tableBody"]) for e in node["examples"])
             if body:
                 row = dict(zip(header, (cell["value"] for cell in body[0]["cells"]), strict=True))
-        steps = _uses(background, filename, row) + _uses(node["steps"], filename, row)
+        steps = _step_uses(background, filename, row) + _step_uses(node["steps"], filename, row)
         tags = frozenset(t["name"].lstrip("@") for t in [*feature["tags"], *node["tags"]])
         result.append(
             ScenarioInfo(node["name"], f"{filename}:{node['location']['line']}", tuple(steps), rows, tags)

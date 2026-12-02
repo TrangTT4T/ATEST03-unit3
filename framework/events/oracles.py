@@ -32,7 +32,7 @@ def redelivered(deliveries: Sequence[Delivery]) -> dict[str, int]:
     return {key: n for key, n in sorted(counts.items()) if n > 1}
 
 
-def gaps(deliveries: Sequence[Delivery]) -> list[float]:
+def delivery_gaps(deliveries: Sequence[Delivery]) -> list[float]:
     """Seconds between consecutive deliveries (for backoff checks)."""
     return [round(b.at - a.at, 3) for a, b in itertools.pairwise(deliveries)]
 

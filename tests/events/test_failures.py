@@ -28,7 +28,7 @@ def test_transient_gateway_failure_is_retried_with_backoff(flow: OrderFlow) -> N
         ("retry", "applied"),
     ], [d.describe() for d in attempts]
     expected = [flow.info.backoff(1), flow.info.backoff(2)]
-    measured = oracles.gaps(attempts)
+    measured = oracles.delivery_gaps(attempts)
     assert all(m >= e * 0.9 for m, e in zip(measured, expected, strict=True)), (measured, expected)
     assert len(flow.charges()) == 1, flow.charges()
 

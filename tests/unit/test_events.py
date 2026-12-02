@@ -44,7 +44,7 @@ def test_repeated_and_redelivered() -> None:
 
 def test_gaps_and_attempts() -> None:
     deliveries = [_delivery(0.0, 1), _delivery(0.2, 2, "retry"), _delivery(0.61, 3, "retry")]
-    assert oracles.gaps(deliveries) == [0.2, 0.41]
+    assert oracles.delivery_gaps(deliveries) == [0.2, 0.41]
     assert oracles.max_attempt(deliveries) == 3
     assert oracles.max_attempt([]) == 0
 

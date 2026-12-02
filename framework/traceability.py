@@ -49,7 +49,7 @@ class Row:
     outcomes: Mapping[str, int]
     status: str
 
-    def cells(self) -> list[str | int]:
+    def as_cells(self) -> list[str | int]:
         r = self.requirement
         return [r.id, r.risk, r.title, self.declared, *(self.outcomes[o] for o in OUTCOMES), self.status]
 
@@ -104,5 +104,5 @@ def build_matrix(
 
 def to_markdown(rows: list[Row]) -> str:
     lines = ["| " + " | ".join(HEADER) + " |", "|" + "---|" * len(HEADER)]
-    lines += ["| " + " | ".join(str(c) for c in row.cells()) + " |" for row in rows]
+    lines += ["| " + " | ".join(str(c) for c in row.as_cells()) + " |" for row in rows]
     return "\n".join(lines) + "\n"
